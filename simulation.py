@@ -177,8 +177,10 @@ def run_simulation(config):
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+    from tqdm import tqdm
     # Data dispatch
     from data import get_mnist_datasets, get_cifar10_datasets, get_cifar100_datasets, split_data
+
     
     if dataset_name == 'mnist':
         train_data, test_data = get_mnist_datasets()
@@ -372,7 +374,9 @@ def run_simulation(config):
 
     print(f"Starting Training for {rounds} rounds on {dataset_name}...")
 
-    for r in range(rounds):
+    # Set up tqdm progress bar
+    pbar = tqdm(range(rounds), desc="Simulation Rounds")
+    for r in pbar:
         round_loss = 0.0
 
         for i in range(num_clients):
@@ -413,10 +417,13 @@ def run_simulation(config):
             source_labels=source_labels
         )
 
-        print(
-            f"Round {r+1}/{rounds} - Loss: {round_loss/num_clients:.4f} "
-            f"- Val Acc: {val_acc:.2f}% - ASR: {val_asr:.2f}%"
-        )
+        # Update progress bar
+        pbar.set_postfix({
+            'Loss': f'{round_loss/num_clients:.4f}', 
+            'Val Acc': f'{val_acc:.2f}%', 
+            'ASR': f'{val_asr:.2f}%'
+        })
+
         history["loss"].append(round_loss / num_clients)
         history["acc"].append(val_acc)
         history["asr"].append(val_asr)
