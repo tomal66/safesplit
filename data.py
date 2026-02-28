@@ -52,6 +52,23 @@ def get_cifar10_datasets(root='./data'):
     test_dataset = safe_load_dataset(datasets.CIFAR10, root, train=False, download=True, transform=transform_test)
     return train_dataset, test_dataset
 
+def get_cifar100_datasets(root='./data'):
+    transform_train = transforms.Compose([
+        transforms.Resize(224),
+        transforms.RandomCrop(224, padding=28),
+        transforms.RandomHorizontalFlip(),
+        transforms.ToTensor(),
+        transforms.Normalize((0.5071, 0.4867, 0.4408), (0.2675, 0.2565, 0.2761)),
+    ])
+    transform_test = transforms.Compose([
+        transforms.Resize(224),
+        transforms.ToTensor(),
+        transforms.Normalize((0.5071, 0.4867, 0.4408), (0.2675, 0.2565, 0.2761)),
+    ])
+    train_dataset = safe_load_dataset(datasets.CIFAR100, root, train=True, download=True, transform=transform_train)
+    test_dataset = safe_load_dataset(datasets.CIFAR100, root, train=False, download=True, transform=transform_test)
+    return train_dataset, test_dataset
+
 class PoisonedDataset(Dataset):
     def __init__(self, dataset, target_label=0, poison_fraction=0.1, mode='train', dataset_name='mnist', attack_type='backdoor', source_labels=None):
         self.dataset = dataset
@@ -194,6 +211,10 @@ class PoisonedDataset(Dataset):
                 elif self.dataset_name == 'cifar10':
                     # 4x4 white square at bottom right
                     img[:, 28:32, 28:32] = 2.5
+                elif self.dataset_name == 'cifar100':
+                    # Scale trigger since the image is 224x224
+                    # We'll use a 28x28 square at the bottom right
+                    img[:, 196:224, 196:224] = 2.5
                     
                 label = self.target_label
             

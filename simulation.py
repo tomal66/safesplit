@@ -178,12 +178,14 @@ def run_simulation(config):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     # Data dispatch
-    from data import get_mnist_datasets, get_cifar10_datasets, split_data
+    from data import get_mnist_datasets, get_cifar10_datasets, get_cifar100_datasets, split_data
     
     if dataset_name == 'mnist':
         train_data, test_data = get_mnist_datasets()
     elif dataset_name == 'cifar10':
         train_data, test_data = get_cifar10_datasets()
+    elif dataset_name == 'cifar100':
+        train_data, test_data = get_cifar100_datasets()
     else:
         raise ValueError(f"Unknown dataset: {dataset_name}")
 
@@ -282,6 +284,8 @@ def run_simulation(config):
                                 p_inputs[:, :, 24:28, 24:28] = 2.8  # trigger
                             elif dataset_name == 'cifar10':
                                 p_inputs[:, :, 28:32, 28:32] = 2.5 # trigger
+                            elif dataset_name == 'cifar100':
+                                p_inputs[:, :, 196:224, 196:224] = 2.5 # trigger
                             
                             h_out = h_eval(p_inputs)
                             b_out = server_obj.backbone(h_out)
@@ -298,6 +302,8 @@ def run_simulation(config):
                             p_inputs[:, :, 24:28, 24:28] = 2.8  # trigger
                         elif dataset_name == 'cifar10':
                             p_inputs[:, :, 28:32, 28:32] = 2.5 # trigger
+                        elif dataset_name == 'cifar100':
+                            p_inputs[:, :, 196:224, 196:224] = 2.5 # trigger
 
                         h_out = h_eval(p_inputs)
                         b_out = server_obj.backbone(h_out)
@@ -313,6 +319,10 @@ def run_simulation(config):
                     if dataset_name == 'mnist':
                         flip_map = {1: 8, 8: 1, 2: 7, 7: 2, 3: 6, 6: 3}
                     elif dataset_name == 'cifar10':
+                        flip_map = {1: 8, 8: 1, 2: 7, 7: 2, 3: 5, 5: 3}
+                    elif dataset_name == 'cifar100':
+                        # Example mapping for CIFAR-100 (using arbitrary pairs for testing logic if needed)
+                        # For a standard pair flip:
                         flip_map = {1: 8, 8: 1, 2: 7, 7: 2, 3: 5, 5: 3}
                     
                     if len(flip_map) > 0:

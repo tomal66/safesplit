@@ -2,6 +2,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import torchvision.models as models
 
 # --- MNIST Models (Simple CNN) ---
 
@@ -169,6 +170,73 @@ class ResNetTail(nn.Module):
         out = self.linear(out)
         return out
 
+# --- CIFAR-100 Models (WideResNet50 Split) ---
+
+class WideResNet50Head(nn.Module):
+    """
+    Client-side Head for WideResNet50.
+    Contains conv1, bn1, relu, maxpool, and layer1.
+    Output: 256 x 56 x 56 (for 224x224 input)
+    """
+    def __init__(self):
+        super(WideResNet50Head, self).__init__()
+        # Load the whole pretrained model
+        resnet = models.wide_resnet50_2(weights=models.Wide_ResNet50_2_Weights.DEFAULT)
+        # Extract the head parts
+        self.conv1 = resnet.conv1
+        self.bn1 = resnet.bn1
+        self.relu = resnet.relu
+        self.maxpool = resnet.maxpool
+        self.layer1 = resnet.layer1
+
+    def forward(self, x):
+        x = self.conv1(x)
+        x = self.bn1(x)
+        x = self.relu(x)
+        x = self.maxpool(x)
+        x = self.layer1(x)
+        return x
+
+class WideResNet50Backbone(nn.Module):
+    """
+    Server-side Backbone for WideResNet50.
+    Contains layer2 and layer3.
+    Input: 256 x 56 x 56
+    Output: 1024 x 14 x 14 (for 224x224 input)
+    """
+    def __init__(self):
+        super(WideResNet50Backbone, self).__init__()
+        resnet = models.wide_resnet50_2(weights=models.Wide_ResNet50_2_Weights.DEFAULT)
+        self.layer2 = resnet.layer2
+        self.layer3 = resnet.layer3
+
+    def forward(self, x):
+        x = self.layer2(x)
+        x = self.layer3(x)
+        return x
+
+class WideResNet50Tail(nn.Module):
+    """
+    Client-side Tail for WideResNet50.
+    Contains layer4, avgpool, and a new fc layer for num_classes.
+    Input: 1024 x 14 x 14
+    Output: num_classes
+    """
+    def __init__(self, num_classes=100):
+        super(WideResNet50Tail, self).__init__()
+        resnet = models.wide_resnet50_2(weights=models.Wide_ResNet50_2_Weights.DEFAULT)
+        self.layer4 = resnet.layer4
+        self.avgpool = resnet.avgpool
+        # Replace the fully connected layer
+        self.fc = nn.Linear(resnet.fc.in_features, num_classes)
+
+    def forward(self, x):
+        x = self.layer4(x)
+        x = self.avgpool(x)
+        x = torch.flatten(x, 1)
+        x = self.fc(x)
+        return x
+
 # --- Factory ---
 
 def get_models(dataset_name, device):
@@ -176,5 +244,7 @@ def get_models(dataset_name, device):
         return Head().to(device), Backbone().to(device), Tail().to(device)
     elif dataset_name == 'cifar10':
         return ResNetHead().to(device), ResNetBackbone().to(device), ResNetTail().to(device)
+    elif dataset_name == 'cifar100':
+        return WideResNet50Head().to(device), WideResNet50Backbone().to(device), WideResNet50Tail(num_classes=100).to(device)
     else:
         raise ValueError(f"Unknown dataset: {dataset_name}")
